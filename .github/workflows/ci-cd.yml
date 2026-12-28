@@ -1,0 +1,29 @@
+name: CI-CD
+on:
+  push:
+    branches: [main]
+jobs:
+  ci:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - run: go build ./...
+      - run: go test ./...
+  deploy:
+    needs: ci
+    if: vars.DEPLOY_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Deploy por SSH
+        env:
+          KEY: ${{ secrets.SSH_KEY }}
+          KNOWN: ${{ secrets.SSH_KNOWN_HOSTS }}
+          HOST: ${{ secrets.SSH_HOST }}
+        run: |
+          install -m 700 -d ~/.ssh
+          (umask 077; echo "$KEY" > ~/.ssh/id_ed25519)
+          echo "$KNOWN" > ~/.ssh/known_hosts
+          ssh "appuser@$HOST" /home/appuser/deploy.sh
